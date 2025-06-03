@@ -1,6 +1,6 @@
 import { Controller, Get, UseGuards } from '@nestjs/common';
 import { AccessTokenGuard } from 'src/auth/guards/access-token.guard';
-import { responseObj } from 'src/util/responseObj';
+import { responseObj } from 'src/libs/util/responseObj';
 
 @Controller('user')
 export class UserController {

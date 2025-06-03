@@ -16,6 +16,7 @@ export class AccessTokenStrategy extends PassportStrategy(Strategy, 'jwt') {
     return {
       id: payload.id,
       email: payload.email,
+      userGroup: payload.userGroup,
     };
   }
 }

@@ -13,7 +13,7 @@ export class RefreshTokenStrategy extends PassportStrategy(
       jwtFromRequest: ExtractJwt.fromExtractors([
         (request: Request) => {
           console.log('request', request?.cookies);
-          return request?.cookies?.refreshToken;
+          return request?.cookies?.[process.env.REFRESH_TOKEN_NAME];
         },
       ]),
       secretOrKey: process.env.JWT_REFRESH_SECRET,
@@ -23,6 +23,6 @@ export class RefreshTokenStrategy extends PassportStrategy(
 
   async validate(req: Request, payload: any) {
     console.log('payload', payload);
-    return { userId: payload.userId };
+    return { userId: payload.id };
   }
 }

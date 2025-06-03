@@ -68,13 +68,25 @@ export class AuthService {
       );
 
       console.log('isValid', isValid);
-      // 유효하지 않은 경우 예외 발생
       if (!isValid) {
         throw new UnauthorizedException('유효하지 않은 리프레시 토큰입니다.');
       }
 
-      // 새로운 Access Token 발급 (30초 유효)
-      return this.createAccessToken({ userId });
+      // 사용자 정보 조회
+      const user = await this.userService.findById(userId);
+      if (!user) {
+        throw new UnauthorizedException('사용자를 찾을 수 없습니다.');
+      }
+
+      // login 함수와 동일한 페이로드 구조로 토큰 페이로드 생성
+      const payload = {
+        id: user.id,
+        email: user.email,
+        userGroup: user.userGroup,
+      };
+
+      // 완전한 페이로드로 새로운 Access Token 발급
+      return this.createAccessToken(payload);
     } catch (error) {
       console.log('error', error);
       if (error instanceof UnauthorizedException) {

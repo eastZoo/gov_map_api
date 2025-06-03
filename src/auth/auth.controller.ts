@@ -6,13 +6,13 @@ import {
   Res,
   UnauthorizedException,
   UseGuards,
+  Req,
 } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import { Response } from 'express';
 
 import { JwtRefreshGuard } from './guards/jwt-refresh.guard';
-import * as jwt from 'jsonwebtoken';
-import { responseObj } from 'src/util/responseObj';
+import { responseObj } from 'src/libs/util/responseObj';
 
 // 인증 관련 엔드포인트를 처리하는 컨트롤러
 @Controller('auth')
@@ -76,11 +76,11 @@ export class AuthController {
         await this.authService.login(body.email, body.password);
 
       // Refresh Token을 보안 쿠키로 설정
-      res.cookie('refreshToken', refreshToken, {
+      res.cookie(process.env.REFRESH_TOKEN_NAME, refreshToken, {
         httpOnly: true,
         secure: true,
         sameSite: 'strict',
-        maxAge: Number(process.env.JWT_REFRESH_EXPIRES), // 7일 유효기간
+        maxAge: Number(process.env.JWT_REFRESH_EXPIRES), // 5분 유효기간
       });
 
       // 성공 응답 반환
@@ -102,39 +102,34 @@ export class AuthController {
     }
   }
 
+  /**
+   * 리프레시 토큰 재발급
+   * @param req
+   * @param res
+   */
   @UseGuards(JwtRefreshGuard)
   @Post('refresh')
-  async refresh(@Res() res: Response) {
+  async refresh(@Req() req: any, @Res() res: Response) {
     try {
-      const refreshToken = res.req.cookies['refreshToken'];
+      // Guard에서 검증된 사용자 정보 사용
+      const user = req.user;
+      const refreshToken = req.cookies[process.env.REFRESH_TOKEN_NAME];
+
       if (!refreshToken) {
         throw new UnauthorizedException('리프레시 토큰이 없습니다.');
       }
 
-      try {
-        // jwt.verify를 프로미스로 처리하고 타입 지정
-        const decoded = jwt.verify(
-          refreshToken,
-          process.env.JWT_REFRESH_SECRET,
-        ) as { userId: number };
-
-        Logger.log('decoded', decoded);
-        if (!decoded.userId) {
-          throw new UnauthorizedException('유효하지 않은 리프레시 토큰입니다.');
-        }
-
-        const newAccessToken = await this.authService.refreshToken(
-          decoded.userId,
-          refreshToken,
-        );
-
-        Logger.log('엑세스토큰 재발급');
-        res.send({ accessToken: newAccessToken });
-      } catch (jwtError) {
-        throw new UnauthorizedException(
-          '만료되거나 유효하지 않은 리프레시 토큰입니다.',
-        );
+      if (!user?.userId) {
+        throw new UnauthorizedException('유효하지 않은 사용자 정보입니다.');
       }
+
+      const newAccessToken = await this.authService.refreshToken(
+        user.id,
+        refreshToken,
+      );
+
+      Logger.log('엑세스토큰 재발급');
+      res.send({ accessToken: newAccessToken });
     } catch (error) {
       if (error instanceof UnauthorizedException) {
         throw error;

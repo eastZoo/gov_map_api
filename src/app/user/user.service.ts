@@ -1,5 +1,5 @@
 // 필요한 의존성 모듈 가져오기
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import * as bcrypt from 'bcrypt';
@@ -16,6 +16,11 @@ export class UserService {
   // 이메일로 사용자 찾기
   async findByEmail(email: string): Promise<Users> {
     return this.userRepository.findOneBy({ email });
+  }
+
+  // id로 사용자 찾기
+  async findById(id: number): Promise<Users> {
+    return this.userRepository.findOneBy({ id });
   }
 
   // 새로운 사용자 생성
@@ -52,7 +57,9 @@ export class UserService {
     userId: number,
     refreshToken: string,
   ): Promise<boolean> {
+    Logger.log('리프레시 토큰 유효성 검사');
     // 사용자 ID로 사용자 찾기
+
     const user = await this.userRepository.findOneBy({ id: userId });
     // 사용자가 없거나 리프레시 토큰이 없으면 false 반환
     if (!user || !user.refreshToken) return false;

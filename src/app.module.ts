@@ -5,14 +5,15 @@ import { MulterModule } from '@nestjs/platform-express/multer';
 import { ServeStaticModule } from '@nestjs/serve-static';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { join } from 'path';
-import { validate } from './util/env.validation';
+import { validate } from './libs/util/env.validation';
 import { SnakeNamingStrategy } from 'typeorm-naming-strategies';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
-import { LoggerMiddleware } from './middleware/logger.middleware';
+import { LoggerMiddleware } from './libs/middleware/logger.middleware';
 import { UserModule } from './app/user/user.module';
 import { AuthModule } from './auth/auth.module';
 import { PermissionModule } from './app/permission/permission.module';
+import { RoleModule } from './app/role/role.module';
 
 @Module({
   imports: [
@@ -40,6 +41,7 @@ import { PermissionModule } from './app/permission/permission.module';
       dest: './uploads',
     }),
     UserModule,
+    RoleModule,
     AuthModule,
     PermissionModule,
   ],
