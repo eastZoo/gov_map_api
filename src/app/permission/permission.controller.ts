@@ -7,6 +7,7 @@ import { Roles } from 'src/libs/decorator/roles.decorator';
 import { MenuNames } from 'src/libs/menu-names';
 import { RolesGuard } from 'src/auth/guards/roles.guard';
 import { UpdatePermissionDto } from './dto/update-permission.dto';
+import { RequestWithUser } from 'src/types/requestWithUser.types';
 
 @Controller('permission')
 export class PermissionController {
@@ -24,16 +25,19 @@ export class PermissionController {
     return this.permissionService.permissions();
   }
 
-  @UseGuards(AccessTokenGuard)
+  @UseGuards(AccessTokenGuard, RolesGuard)
   @ApiOperation({ summary: '그룹으로 권한 목록 조회 ' })
   @ApiResponse({
     status: 200,
     type: [Permission],
   })
   @Get('group')
-  permissionsByGroup(@Request() req: any) {
-    const { user } = req;
-    return this.permissionService.permissionsByGroup(user?.mbrUserGroup);
+  permissionsByGroup(@Request() req: RequestWithUser) {
+    const {
+      user: { userGroup },
+    } = req;
+
+    return this.permissionService.permissionsByGroup(userGroup);
   }
 
   @Roles({ menuName: MenuNames.AUTH_MANAGEMENT, action: 'update' })

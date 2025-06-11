@@ -1,10 +1,21 @@
 // 필요한 의존성 모듈 가져오기
-import { Injectable, Logger, UnauthorizedException } from '@nestjs/common';
+import {
+  HttpException,
+  Injectable,
+  Logger,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { UserService } from '../app/user/user.service';
 import * as bcrypt from 'bcryptjs';
 import { Users } from 'src/entities/users.entity';
 import { ConfigService } from '@nestjs/config';
 import * as jwt from 'jsonwebtoken';
+import { LoginLog } from 'src/entities/login-log.entity';
+import { Repository } from 'typeorm';
+import { InjectRepository } from '@nestjs/typeorm';
+import { ResponseDto } from 'src/libs/dto/response.dto';
+import * as dayjs from 'dayjs';
+import { secondsToTime } from 'src/libs/util/converter';
 
 export type Payload = {
   id: number;
@@ -19,16 +30,20 @@ export class AuthService {
   constructor(
     private readonly configService: ConfigService,
     private userService: UserService,
+    @InjectRepository(LoginLog)
+    private readonly loginLogRepository: Repository<LoginLog>,
   ) {}
 
   // 로그인 처리를 위한 메서드
   async login(
     email: string,
     password: string,
+    clientIp?: string,
   ): Promise<{
     accessToken: string;
     refreshToken: string;
     payload: Payload;
+    logId: number;
   }> {
     // 이메일로 사용자 찾기
     const user = await this.userService.findByEmail(email);
@@ -49,11 +64,52 @@ export class AuthService {
     // Refresh Token 생성 (7일 유효)
     const refreshToken = this.createRefreshToken(payload);
 
+    const loginLog = await this.loginLogRepository.insert({
+      logUserId: user.email,
+      logLoginTime: new Date(),
+      logLoginIp: clientIp,
+    });
+
+    console.log('loginLog', loginLog);
+
+    const logId = loginLog.identifiers[0].logId;
+
     // 생성된 Refresh Token을 데이터베이스에 저장
     await this.userService.updateRefreshToken(user.id, refreshToken);
 
     // 생성된 토큰들 반환
-    return { accessToken, refreshToken, payload };
+    return { accessToken, refreshToken, payload, logId };
+  }
+
+  /**
+   * 로그아웃
+   * @param logId
+   * @returns {ResponseDto}
+   */
+  async logout(logId: number): Promise<ResponseDto> {
+    const logLogin = await this.loginLogRepository.findOne({
+      where: { logId },
+    });
+
+    const logoutTime = dayjs(new Date());
+    const loginTime = dayjs(logLogin.logLoginTime);
+    const diff = logoutTime.diff(loginTime) / 1000;
+
+    try {
+      await this.loginLogRepository.update(
+        {
+          logId: logId,
+        },
+        {
+          logLogoutTime: new Date(),
+          logLoginTotalTime: secondsToTime(diff),
+        },
+      );
+
+      return { success: true };
+    } catch (e) {
+      throw new HttpException('서버요청 에러!!', 500);
+    }
   }
 
   // Refresh Token을 사용하여 새로운 Access Token을 발급하는 메서드

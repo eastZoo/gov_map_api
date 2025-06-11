@@ -18,7 +18,7 @@ export class Users {
   @PrimaryGeneratedColumn()
   id: number;
 
-  @Column({ unique: true })
+  @Column({ unique: true, comment: '사용자 아이디 or 이메일' })
   email: string;
 
   @Column()

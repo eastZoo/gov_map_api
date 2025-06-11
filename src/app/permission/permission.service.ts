@@ -3,7 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Permission } from 'src/entities/permission.entity';
 import { Repository } from 'typeorm';
 import { UpdatePermissionDto } from './dto/update-permission.dto';
-import { ResponseDto } from 'src/libs/common/dto/response.dto';
+import { ResponseDto } from 'src/libs/dto/response.dto';
 
 @Injectable()
 export class PermissionService {
@@ -14,12 +14,13 @@ export class PermissionService {
 
   /**
    * 그룹으로 권한 목록 조회
-   * @param mbrUserGroup
+   * @param userGroup
    * @returns {Permission[]}
    */
-  permissionsByGroup(mbrUserGroup: string): Promise<Permission[]> {
+  permissionsByGroup(userGroup: string): Promise<Permission[]> {
+    console.log('userGroup', userGroup);
     return this.permissionRepository.find({
-      where: { pmsGroup: mbrUserGroup },
+      where: { pmsGroup: userGroup },
     });
   }
 

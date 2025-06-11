@@ -7,11 +7,12 @@ import { AccessTokenStrategy } from './strategies/access-token.strategy';
 import { RefreshTokenStrategy } from './strategies/refresh-token.strategy';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Users } from 'src/entities/users.entity';
+import { LoginLog } from 'src/entities/login-log.entity';
 
 @Module({
   imports: [
     UserModule,
-    TypeOrmModule.forFeature([Users]),
+    TypeOrmModule.forFeature([Users, LoginLog]),
     JwtModule.register({
       secret: process.env.JWT_SECRET,
       signOptions: { expiresIn: '15m' },

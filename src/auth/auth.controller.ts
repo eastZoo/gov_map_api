@@ -7,12 +7,18 @@ import {
   UnauthorizedException,
   UseGuards,
   Req,
+  Ip,
+  Headers,
+  Param,
 } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import { Response } from 'express';
 
 import { JwtRefreshGuard } from './guards/jwt-refresh.guard';
 import { responseObj } from 'src/libs/util/responseObj';
+import { LoginDto } from './dto/login.dto';
+import { ApiOperation, ApiResponse } from '@nestjs/swagger';
+import { ResponseDto } from 'src/libs/dto/response.dto';
 
 // 인증 관련 엔드포인트를 처리하는 컨트롤러
 @Controller('auth')
@@ -38,6 +44,7 @@ export class AuthController {
       const { accessToken, refreshToken } = await this.authService.login(
         body.email,
         body.password,
+        '0.0.0.0',
       );
 
       // Refresh Token을 보안 쿠키로 설정
@@ -62,18 +69,28 @@ export class AuthController {
   // 로그인 처리 엔드포인트
   @Post('login')
   async login(
-    @Body() body: { email: string; password: string },
+    @Body() loginDto: LoginDto,
+    @Ip() ip: string,
+    @Headers('x-forwarded-for') forwardedFor: string,
     @Res() res: Response,
   ) {
     try {
-      if (!body.email || !body.password) {
+      if (!loginDto.email || !loginDto.password) {
         return res
           .status(400)
           .json(responseObj.fail('이메일과 비밀번호를 모두 입력해주세요.'));
       }
 
-      const { accessToken, refreshToken, payload } =
-        await this.authService.login(body.email, body.password);
+      // 클라이언트 IP 주소 추출
+      const clientIp = forwardedFor ? forwardedFor.split(',')[0].trim() : ip;
+
+      // 로그인 처리
+      const { accessToken, refreshToken, payload, logId } =
+        await this.authService.login(
+          loginDto.email,
+          loginDto.password,
+          clientIp,
+        );
 
       // Refresh Token을 보안 쿠키로 설정
       res.cookie(process.env.REFRESH_TOKEN_NAME, refreshToken, {
@@ -85,7 +102,10 @@ export class AuthController {
 
       // 성공 응답 반환
       return res.json(
-        responseObj.success({ accessToken, user: payload }, '로그인 성공'),
+        responseObj.success(
+          { accessToken, user: payload, logId },
+          '로그인 성공',
+        ),
       );
     } catch (error) {
       console.error('🚨 로그인 실패:', error);
@@ -100,6 +120,16 @@ export class AuthController {
         .status(500)
         .json(responseObj.fail('로그인 처리 중 오류가 발생했습니다.'));
     }
+  }
+
+  @ApiOperation({ summary: '로그아웃 ✅' })
+  @ApiResponse({
+    status: 200,
+    type: ResponseDto,
+  })
+  @Post('logout/:logId')
+  logout(@Param('logId') logId: string) {
+    return this.authService.logout(+logId);
   }
 
   /**
