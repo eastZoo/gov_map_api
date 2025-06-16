@@ -19,6 +19,8 @@ import { responseObj } from 'src/libs/util/responseObj';
 import { LoginDto } from './dto/login.dto';
 import { ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { ResponseDto } from 'src/libs/dto/response.dto';
+import { RequestWithUser } from 'src/types/requestWithUser.types';
+import { AccessTokenGuard } from './guards/access-token.guard';
 
 // 인증 관련 엔드포인트를 처리하는 컨트롤러
 @Controller('auth')
@@ -127,9 +129,15 @@ export class AuthController {
     status: 200,
     type: ResponseDto,
   })
+  @UseGuards(AccessTokenGuard)
   @Post('logout/:logId')
-  logout(@Param('logId') logId: string) {
-    return this.authService.logout(+logId);
+  logout(
+    @Param('logId') logId: string,
+    @Res() res: Response,
+    @Req() req: RequestWithUser,
+  ) {
+    const userId = req.user.id;
+    return this.authService.logout(+logId, res, userId);
   }
 
   /**

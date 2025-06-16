@@ -44,6 +44,17 @@ export class UserService {
     userId: number,
     refreshToken: string,
   ): Promise<void> {
+    Logger.log('refreshToken', refreshToken);
+    // 리프레시 토큰이 빈 문자열이면 리프레시 토큰 삭제
+    if (refreshToken === '') {
+      Logger.log('리프레시 토큰 삭제');
+      Logger.log('userId', userId);
+      await this.userRepository.update(userId, {
+        refreshToken: null,
+      });
+      return;
+    }
+
     // 리프레시 토큰 해시화
     const hashedRefreshToken = await bcrypt.hash(refreshToken, 10);
     // 사용자의 리프레시 토큰 업데이트

@@ -13,9 +13,10 @@ import * as jwt from 'jsonwebtoken';
 import { LoginLog } from 'src/entities/login-log.entity';
 import { Repository } from 'typeorm';
 import { InjectRepository } from '@nestjs/typeorm';
-import { ResponseDto } from 'src/libs/dto/response.dto';
 import * as dayjs from 'dayjs';
 import { secondsToTime } from 'src/libs/util/converter';
+import { Response } from 'express';
+import { responseObj } from 'src/libs/util/responseObj';
 
 export type Payload = {
   id: number;
@@ -86,16 +87,22 @@ export class AuthService {
    * @param logId
    * @returns {ResponseDto}
    */
-  async logout(logId: number): Promise<ResponseDto> {
-    const logLogin = await this.loginLogRepository.findOne({
-      where: { logId },
-    });
-
-    const logoutTime = dayjs(new Date());
-    const loginTime = dayjs(logLogin.logLoginTime);
-    const diff = logoutTime.diff(loginTime) / 1000;
-
+  async logout(logId: number, res?: Response, userId?: number) {
     try {
+      const logLogin = await this.loginLogRepository.findOne({
+        where: { logId },
+      });
+
+      const logoutTime = dayjs(new Date());
+      const loginTime = dayjs(logLogin.logLoginTime);
+      const diff = logoutTime.diff(loginTime) / 1000;
+
+      // 로그아웃 시 리프레시 토큰 삭제
+      if (userId) {
+        await this.userService.updateRefreshToken(userId, '');
+      }
+
+      // 로그아웃 시간 계산 및 로그 업데이트
       await this.loginLogRepository.update(
         {
           logId: logId,
@@ -106,7 +113,16 @@ export class AuthService {
         },
       );
 
-      return { success: true };
+      // Refresh Token을 보안 쿠키로 설정
+      res.cookie(process.env.REFRESH_TOKEN_NAME, '', {
+        httpOnly: true,
+        secure: true,
+        sameSite: 'strict',
+        maxAge: 0,
+      });
+
+      // 성공 응답 반환
+      return res.json(responseObj.success({ logId }, '로그아웃 성공'));
     } catch (e) {
       throw new HttpException('서버요청 에러!!', 500);
     }
