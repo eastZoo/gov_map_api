@@ -160,7 +160,7 @@ export class AuthService {
       // 완전한 페이로드로 새로운 Access Token 발급
       return this.createAccessToken(payload);
     } catch (error) {
-      console.log('error', error);
+      Logger.error('error', error);
       if (error instanceof UnauthorizedException) {
         throw error;
       }

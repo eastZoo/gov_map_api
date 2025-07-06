@@ -10,6 +10,7 @@ import {
   Ip,
   Headers,
   Param,
+  HttpStatus,
 } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import { Response } from 'express';
@@ -32,12 +33,20 @@ export class AuthController {
   async register(
     @Body() body: { email: string; password: string },
     @Res() res: Response,
+    @Req() req: any,
   ) {
     try {
       if (!body.email || !body.password) {
-        throw new UnauthorizedException(
-          '이메일과 비밀번호를 모두 입력해주세요.',
-        );
+        return res
+          .status(HttpStatus.BAD_REQUEST)
+          .json(
+            responseObj.fail(
+              '이메일과 비밀번호를 모두 입력해주세요.',
+              HttpStatus.BAD_REQUEST,
+              '필수 필드 누락',
+              { path: req.url },
+            ),
+          );
       }
 
       await this.authService.register(body.email, body.password);
@@ -57,14 +66,36 @@ export class AuthController {
         maxAge: 7 * 24 * 60 * 60 * 1000, // 7일 유효기간
       });
 
-      // Access Token만 응답 본문에 포함하여 반환
-      res.send({ accessToken });
+      // 성공 응답 반환
+      return res.json(
+        responseObj.success({ accessToken }, '회원가입 및 로그인 성공', {
+          path: req.url,
+        }),
+      );
     } catch (error) {
-      console.log(error);
+      Logger.error('회원가입 처리 중 오류 발생:', error);
+
       if (error instanceof UnauthorizedException) {
-        throw error;
+        return res
+          .status(HttpStatus.UNAUTHORIZED)
+          .json(
+            responseObj.error(
+              error instanceof Error ? error : new Error(String(error)),
+              HttpStatus.UNAUTHORIZED,
+              { path: req.url },
+            ),
+          );
       }
-      throw new UnauthorizedException('회원가입 처리 중 오류가 발생했습니다.');
+
+      return res
+        .status(HttpStatus.INTERNAL_SERVER_ERROR)
+        .json(
+          responseObj.error(
+            error instanceof Error ? error : new Error(String(error)),
+            HttpStatus.INTERNAL_SERVER_ERROR,
+            { path: req.url },
+          ),
+        );
     }
   }
 
@@ -75,12 +106,20 @@ export class AuthController {
     @Ip() ip: string,
     @Headers('x-forwarded-for') forwardedFor: string,
     @Res() res: Response,
+    @Req() req: any,
   ) {
     try {
       if (!loginDto.email || !loginDto.password) {
         return res
-          .status(400)
-          .json(responseObj.fail('이메일과 비밀번호를 모두 입력해주세요.'));
+          .status(HttpStatus.BAD_REQUEST)
+          .json(
+            responseObj.fail(
+              '이메일과 비밀번호를 모두 입력해주세요.',
+              HttpStatus.BAD_REQUEST,
+              '필수 필드 누락',
+              { path: req.url },
+            ),
+          );
       }
 
       // 클라이언트 IP 주소 추출
@@ -107,20 +146,34 @@ export class AuthController {
         responseObj.success(
           { accessToken, user: payload, logId },
           '로그인 성공',
+          { path: req.url },
         ),
       );
     } catch (error) {
-      console.error('🚨 로그인 실패:', error);
+      Logger.error('로그인 실패:', error);
 
       if (error instanceof UnauthorizedException) {
         return res
-          .status(401)
-          .json(responseObj.fail('이메일 또는 비밀번호가 올바르지 않습니다.'));
+          .status(HttpStatus.UNAUTHORIZED)
+          .json(
+            responseObj.fail(
+              '이메일 또는 비밀번호가 올바르지 않습니다.',
+              HttpStatus.UNAUTHORIZED,
+              '인증 실패',
+              { path: req.url },
+            ),
+          );
       }
 
       return res
-        .status(500)
-        .json(responseObj.fail('로그인 처리 중 오류가 발생했습니다.'));
+        .status(HttpStatus.INTERNAL_SERVER_ERROR)
+        .json(
+          responseObj.error(
+            error instanceof Error ? error : new Error(String(error)),
+            HttpStatus.INTERNAL_SERVER_ERROR,
+            { path: req.url },
+          ),
+        );
     }
   }
 
@@ -131,13 +184,31 @@ export class AuthController {
   })
   @UseGuards(AccessTokenGuard)
   @Post('logout/:logId')
-  logout(
+  async logout(
     @Param('logId') logId: string,
     @Res() res: Response,
     @Req() req: RequestWithUser,
   ) {
-    const userId = req.user.id;
-    return this.authService.logout(+logId, res, userId);
+    try {
+      const userId = req.user.id;
+      const result = await this.authService.logout(+logId, res, userId);
+
+      return res.json(
+        responseObj.success(result, '로그아웃 성공', { path: req.url }),
+      );
+    } catch (error) {
+      Logger.error('로그아웃 처리 중 오류 발생:', error);
+
+      return res
+        .status(HttpStatus.INTERNAL_SERVER_ERROR)
+        .json(
+          responseObj.error(
+            error instanceof Error ? error : new Error(String(error)),
+            HttpStatus.INTERNAL_SERVER_ERROR,
+            { path: req.url },
+          ),
+        );
+    }
   }
 
   /**
@@ -154,11 +225,29 @@ export class AuthController {
       const refreshToken = req.cookies[process.env.REFRESH_TOKEN_NAME];
 
       if (!refreshToken) {
-        throw new UnauthorizedException('리프레시 토큰이 없습니다.');
+        return res
+          .status(HttpStatus.UNAUTHORIZED)
+          .json(
+            responseObj.fail(
+              '리프레시 토큰이 없습니다.',
+              HttpStatus.UNAUTHORIZED,
+              '토큰 누락',
+              { path: req.url },
+            ),
+          );
       }
 
       if (!user?.userId) {
-        throw new UnauthorizedException('유효하지 않은 사용자 정보입니다.');
+        return res
+          .status(HttpStatus.UNAUTHORIZED)
+          .json(
+            responseObj.fail(
+              '유효하지 않은 사용자 정보입니다.',
+              HttpStatus.UNAUTHORIZED,
+              '사용자 정보 오류',
+              { path: req.url },
+            ),
+          );
       }
 
       const newAccessToken = await this.authService.refreshToken(
@@ -167,12 +256,36 @@ export class AuthController {
       );
 
       Logger.log('엑세스토큰 재발급');
-      res.send({ accessToken: newAccessToken });
+
+      return res.json(
+        responseObj.success({ accessToken: newAccessToken }, '토큰 갱신 성공', {
+          path: req.url,
+        }),
+      );
     } catch (error) {
+      Logger.error('토큰 갱신 중 오류 발생:', error);
+
       if (error instanceof UnauthorizedException) {
-        throw error;
+        return res
+          .status(HttpStatus.UNAUTHORIZED)
+          .json(
+            responseObj.error(
+              error instanceof Error ? error : new Error(String(error)),
+              HttpStatus.UNAUTHORIZED,
+              { path: req.url },
+            ),
+          );
       }
-      throw new UnauthorizedException('토큰 갱신 중 오류가 발생했습니다.');
+
+      return res
+        .status(HttpStatus.INTERNAL_SERVER_ERROR)
+        .json(
+          responseObj.error(
+            error instanceof Error ? error : new Error(String(error)),
+            HttpStatus.INTERNAL_SERVER_ERROR,
+            { path: req.url },
+          ),
+        );
     }
   }
 }
