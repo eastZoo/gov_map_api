@@ -14,6 +14,7 @@ import { UserModule } from './app/user/user.module';
 import { AuthModule } from './auth/auth.module';
 import { PermissionModule } from './app/permission/permission.module';
 import { RoleModule } from './app/role/role.module';
+import { AssetStatusDetailModule } from './app/asset-status-detail/asset-status-detail.module';
 
 @Module({
   imports: [
@@ -44,6 +45,7 @@ import { RoleModule } from './app/role/role.module';
     RoleModule,
     AuthModule,
     PermissionModule,
+    AssetStatusDetailModule,
   ],
   controllers: [AppController],
   providers: [

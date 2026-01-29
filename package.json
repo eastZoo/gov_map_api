@@ -1,8 +1,8 @@
 {
-  "name": "auth-nest-template",
+  "name": "gov-map-api",
   "version": "0.0.1",
   "description": "",
-  "author": "",
+  "author": "insystem",
   "private": true,
   "license": "UNLICENSED",
   "scripts": {
